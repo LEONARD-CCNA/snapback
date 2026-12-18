@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "snapback"
+version = "1.0.0"
+description = "Encrypted, deduplicated backups you can check and restore."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Leonard Kiprotich" }]
+dependencies = ["cryptography>=41"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+snapback = "snapback.cli:main"
+
+[tool.setuptools]
+packages = ["snapback"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

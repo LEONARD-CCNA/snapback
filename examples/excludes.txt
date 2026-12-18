@@ -1,0 +1,25 @@
+# Things that aren't worth backing up on an office PC or file share.
+# A pattern without a slash matches a file or folder name anywhere;
+# a pattern with a slash matches the whole path as `snapback ls` shows it.
+
+# Office lock files and temporary files
+~$*
+*.tmp
+~*.tmp
+.~lock.*#
+
+# Thumbnails and system clutter
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN
+System Volume Information
+
+# Caches that rebuild themselves
+node_modules
+__pycache__
+.cache
+
+# Downloads folders in every profile
+home/*/Downloads
+C/Users/*/Downloads
