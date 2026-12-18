@@ -136,8 +136,10 @@ def test_cli_change_passphrase(cli_env, monkeypatch):
 
 def test_cli_no_passphrase_when_not_interactive(tmp_path):
     env = {k: v for k, v in os.environ.items() if not k.startswith("SNAPBACK")}
+    # With input from the null device, as under a scheduler. On Windows NUL
+    # pretends to be a terminal, so this would hang if that weren't handled.
     r = subprocess.run([sys.executable, "-m", "snapback", "snapshots", "-r", str(tmp_path)],
-                       stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env)
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env, timeout=60)
     assert r.returncode == 2 and "no passphrase" in r.stderr
 
 

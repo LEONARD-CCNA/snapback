@@ -122,7 +122,7 @@ def test_unreadable_files_are_skipped_with_a_warning(repo, src):
         locked.chmod(0o644)
     assert "Finance/budget.xlsx" not in entries(snap)
     assert any("budget.xlsx: skipped, permission denied" in w for w in snap["warnings"])
-    assert snap["stats"]["files"] == 3
+    assert snap["stats"]["files"] == 5 and snap["stats"]["skipped"] == 1  # the other five are backed up
 
 
 def test_file_changing_during_backup_is_flagged(repo, tmp_path, monkeypatch):

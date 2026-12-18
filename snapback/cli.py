@@ -52,13 +52,38 @@ def _read_password_file(path: str) -> str:
     return first
 
 
+def interactive() -> bool:
+    """Is there a person at a console who can type a passphrase?
+
+    On Windows, input redirected from NUL claims to be a terminal, and
+    getpass would then wait forever for a key, which hangs a scheduled task.
+    Asking Windows whether stdin really is a console avoids that.
+    """
+    try:
+        if not sys.stdin or not sys.stdin.isatty():
+            return False
+    except ValueError:
+        return False
+    if os.name != "nt":
+        return True
+    import ctypes
+    import msvcrt
+
+    try:
+        handle = msvcrt.get_osfhandle(sys.stdin.fileno())
+    except OSError:
+        return False
+    mode = ctypes.c_uint32()
+    return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(mode)))
+
+
 def passphrase(args, confirm: bool = False, prompt: str = "Passphrase: ") -> str:
     path = getattr(args, "password_file", None) or os.environ.get("SNAPBACK_PASSWORD_FILE")
     if path:
         return _read_password_file(path)
     if os.environ.get("SNAPBACK_PASSWORD"):
         return os.environ["SNAPBACK_PASSWORD"]
-    if not sys.stdin.isatty():
+    if not interactive():
         raise UsageError("no passphrase: use --password-file, SNAPBACK_PASSWORD_FILE or SNAPBACK_PASSWORD")
     first = getpass.getpass(prompt)
     if confirm and getpass.getpass("Type it again: ") != first:
@@ -270,7 +295,7 @@ def cmd_passwd(args) -> int:
     if args.new_password_file:
         new = _read_password_file(args.new_password_file)
     else:
-        if not sys.stdin.isatty():
+        if not interactive():
             raise UsageError("give --new-password-file when not running interactively")
         new = getpass.getpass("New passphrase: ")
         if getpass.getpass("Type it again: ") != new:

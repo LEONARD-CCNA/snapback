@@ -23,3 +23,5 @@ packages = ["snapback"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# If a test ever hangs, print where it is stuck instead of waiting silently.
+faulthandler_timeout = 120
