@@ -162,7 +162,8 @@ pytest
 69 tests cover encryption and tamper detection, deduplication and incremental backups, exclusions, restores
 of every kind (one folder, one file, an older version, in place), forged snapshots that try to escape the
 target, retention rules, prune, damage detection, the report and the command line. CI runs them on Ubuntu
-with Python 3.11, 3.12 and 3.13, and on Windows.
+with Python 3.11, 3.12 and 3.13, and on Windows, where the six that need Linux links or permissions are
+skipped.
 
 [`tools/e2e.py`](tools/e2e.py) also runs on every push, on both **Ubuntu and Windows**. It installs the
 command and drives it like a person would against an invented office share:

@@ -112,7 +112,8 @@ def test_links_are_recorded_not_followed(repo, tmp_path):
     assert not any("secret" in p for p in e)
 
 
-@pytest.mark.skipif(os.name != "posix" or os.geteuid() == 0, reason="root can read everything")
+@pytest.mark.skipif(os.name != "posix" or os.geteuid() == 0,
+                    reason="needs Linux permissions and a user other than root")
 def test_unreadable_files_are_skipped_with_a_warning(repo, src):
     locked = src / "Finance" / "budget.xlsx"
     locked.chmod(0)
