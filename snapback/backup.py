@@ -103,7 +103,8 @@ class Backup:
             manifest = {
                 "id": secrets.token_hex(16),
                 "time": when.isoformat(timespec="seconds"),
-                "time_utc": when.astimezone(timezone.utc).isoformat(timespec="seconds"),
+                # To the microsecond: two backups can finish in the same second, and "latest" must mean the later one.
+                "time_utc": when.astimezone(timezone.utc).isoformat(),
                 "host": host,
                 "user": _user(),
                 "paths": [r[0] for r in roots],
@@ -248,7 +249,9 @@ class Backup:
         self.stats.new_data += new_data
         self.stats.new_stored += new_stored
         self.stats.new_chunks += new_chunks
-        if after.st_size != size or after.st_mtime_ns != st.st_mtime_ns:
+        # The size is compared with the start as well as with what was read: Windows can leave the modification
+        # time as it was for a moment, so a log that only grows would otherwise slip through.
+        if after.st_size != size or after.st_size != st.st_size or after.st_mtime_ns != st.st_mtime_ns:
             if attempt == 1:
                 return self._read_file(abspath, key, after, attempt=2)
             self.warnings.append(f"{abspath}: changed while it was being read; the copy may be inconsistent")

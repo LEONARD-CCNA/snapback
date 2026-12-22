@@ -154,3 +154,14 @@ def test_cli_example_exclude_file(cli_env, capsys):
     out = capsys.readouterr().out
     assert "cv.docx" in out
     assert "~$cv.docx" not in out and "Thumbs.db" not in out and "node_modules" not in out
+
+
+def test_cli_find(cli_env, capsys):
+    main(["backup", str(cli_env / "src"), "-q"])
+    name = next(p for p in (cli_env / "src").rglob("*") if p.is_file()).name
+    capsys.readouterr()
+    assert main(["find", name.upper()]) == 0
+    out = capsys.readouterr().out
+    assert name in out and "snapback restore" in out
+    assert main(["find", "no-such-file.txt"]) == 1
+    assert "No snapshot has a file" in capsys.readouterr().out

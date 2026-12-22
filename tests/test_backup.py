@@ -1,9 +1,11 @@
 import os
+from datetime import timedelta
 
 import pytest
 
-from conftest import write
+from conftest import at, write
 from snapback.backup import BackupError, backup, matches, source_key
+from snapback.diff import find_versions
 
 
 def entries(snap):
@@ -161,3 +163,46 @@ def test_snapshot_time_keeps_its_time_zone(repo, tmp_path):
     snap = backup(repo, [tmp_path / "src"], now=at(0, 2))
     assert snap["time"] == "2026-09-01T02:00:00+03:00"
     assert snap["time_utc"] == "2026-08-31T23:00:00+00:00"
+
+
+def test_two_backups_in_the_same_second_keep_their_order(repo, tmp_path):
+    # Their ids are random, so sorting by whole seconds put "latest" on the wrong one about half the time.
+    base = at(0)
+    for i in range(8):
+        write(tmp_path / "src" / "notes.txt", f"version {i}")
+        backup(repo, [tmp_path / "src"], now=base + timedelta(microseconds=i + 1))
+    snaps, _ = repo.load_snapshots()
+    assert [entries(s)["notes.txt"]["size"] for s in snaps] == [9] * 8
+    assert [s["parent"] for s in snaps[1:]] == [s["id"] for s in snaps[:-1]]
+    assert repo.resolve("latest")["id"] == snaps[-1]["id"]
+
+
+def test_file_that_grows_without_a_new_time_is_flagged(repo, tmp_path, monkeypatch):
+    # Windows can report the old modification time for a moment after a write.
+    f = write(tmp_path / "src" / "app.log", "line\n" * 100, mtime=1_700_000_000)
+    real_put = repo.put_object
+
+    def put_and_append(data):
+        if data.startswith(b"line"):
+            with open(f, "a") as log:
+                log.write("another line\n")
+            os.utime(f, (1_700_000_000, 1_700_000_000))
+        return real_put(data)
+
+    monkeypatch.setattr(repo, "put_object", put_and_append)
+    snap = backup(repo, [tmp_path / "src"])
+    assert any("changed while it was being read" in w for w in snap["warnings"])
+
+
+def test_find_lists_each_version_once(repo, tmp_path):
+    f = tmp_path / "src" / "Finance" / "Budget 2027.xlsx"
+    for day, text in enumerate(["first", "first", "second draft"]):
+        write(f, text, mtime=1_700_000_000 + day)
+        write(tmp_path / "src" / "other.txt", str(day))
+        backup(repo, [tmp_path / "src"], now=at(day), host="office-pc")
+    snaps, _ = repo.load_snapshots()
+    versions = find_versions(snaps, "budget*.XLSX")
+    assert [(v.size, len(v.snapshots)) for v in versions] == [(12, 1), (5, 2)]  # newest first, repeats folded
+    assert versions[0].path.endswith("Finance/Budget 2027.xlsx")
+    assert find_versions(snaps, "*/Finance/budget*") == versions
+    assert find_versions(snaps, "payroll*") == []

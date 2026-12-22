@@ -20,7 +20,7 @@ from pathlib import Path
 from . import __version__
 from .backup import BackupError, backup
 from .crypto import CryptoError, WrongPassphrase
-from .diff import diff
+from .diff import diff, find_versions
 from .maintenance import check, forget, prune
 from .repo import LockError, RepoError, Repository
 from .report import gather, to_html, to_text
@@ -200,6 +200,34 @@ def cmd_diff(args) -> int:
     return OK
 
 
+def cmd_find(args) -> int:
+    repo = open_repo(args)
+    snaps, problems = repo.load_snapshots()
+    versions = find_versions(snaps, args.pattern)
+    if args.json:
+        print(json.dumps([{"path": v.path, "host": v.host, "size": v.size, "sha256": v.sha256,
+                           "snapshots": [s["id"] for s in v.snapshots]} for v in versions], indent=2))
+    else:
+        shown = None
+        for v in versions:
+            if (v.path, v.host) != shown:
+                shown = (v.path, v.host)
+                print(f"{v.path}  ({v.host})")
+            first, last = v.snapshots[0], v.snapshots[-1]
+            when_ = when(last["time"]) if first is last else f"{when(first['time'])} to {when(last['time'])}"
+            print(f"  {last['id'][:8]}  {size(v.size):>9}  in {plural(len(v.snapshots), 'snapshot')}, {when_}")
+        if versions:
+            v = versions[0]
+            print(f"\nTo get one back: snapback restore {v.snapshots[-1]['id'][:8]} --include '{v.path}' --target FOLDER")
+        else:
+            print(f"No snapshot has a file matching {args.pattern!r}.")
+    for p in problems:
+        print(f"error: {p}", file=sys.stderr)
+    if problems:
+        return FAILED
+    return OK if versions else PARTIAL
+
+
 def cmd_restore(args) -> int:
     repo = open_repo(args)
     snap = repo.resolve(args.snapshot)
@@ -362,6 +390,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("new")
     p.add_argument("--metadata", action="store_true", help="also list files whose only change is time or permissions")
     p.set_defaults(func=cmd_diff)
+
+    p = sub.add_parser("find", parents=[common], help="find a file, and every version of it, in all snapshots")
+    p.add_argument("pattern", help="a name such as 'budget*.xlsx', or a stored path such as 'home/*/notes.txt'")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_find)
 
     p = sub.add_parser("restore", parents=[common], help="restore files from a snapshot")
     p.add_argument("snapshot", help="snapshot id (or the start of it), or 'latest'")

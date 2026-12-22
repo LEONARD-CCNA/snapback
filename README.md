@@ -59,6 +59,7 @@ other users can read it).
 | `backup PATH...` | Take a snapshot. `--exclude '*.tmp'` and `--exclude-file` skip things; `--tag` labels it |
 | `snapshots` | List snapshots (`--json` for scripts) |
 | `ls SNAPSHOT [FOLDER]` | List the files in a snapshot |
+| `find PATTERN` | Find a file by name in every snapshot, with each version of it, its size and when it was there |
 | `diff OLD NEW` | Show files added, removed and changed between two snapshots |
 | `restore SNAPSHOT --target DIR` | Restore everything, or `--include PATH` for part of it |
 | `restore SNAPSHOT --from FOLDER --target DIR --overwrite` | Put one folder back where it was |
@@ -159,7 +160,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-69 tests cover encryption and tamper detection, deduplication and incremental backups, exclusions, restores
+73 tests cover encryption and tamper detection, deduplication and incremental backups, exclusions, restores
 of every kind (one folder, one file, an older version, in place), forged snapshots that try to escape the
 target, retention rules, prune, damage detection, the report and the command line. CI runs them on Ubuntu
 with Python 3.11, 3.12 and 3.13, and on Windows, where the six that need Linux links or permissions are
